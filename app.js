@@ -764,4 +764,50 @@ document.getElementById('reset-btn').addEventListener('click', () => {
   }
 });
 
+document.getElementById('export-btn').addEventListener('click', () => {
+  const data = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    stage1: localStorage.getItem('secreview-state'),
+    stage2: localStorage.getItem('secreview-stage2-state'),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'secreview-progress-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+document.getElementById('import-btn').addEventListener('click', () => {
+  document.getElementById('import-file').click();
+});
+
+document.getElementById('import-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data.stage1 && !data.stage2) {
+        alert('Invalid backup file — no progress data found.');
+        return;
+      }
+      if (!confirm('Restore progress from backup? This will replace your current progress.')) return;
+      if (data.stage1) localStorage.setItem('secreview-state', data.stage1);
+      if (data.stage2) localStorage.setItem('secreview-stage2-state', data.stage2);
+      STATE = loadState();
+      if (typeof S2 !== 'undefined' && S2.loadState) S2.state = S2.loadState();
+      renderDashboard();
+      if (typeof S2 !== 'undefined' && S2.renderDashboard) S2.renderDashboard();
+      alert('Progress restored successfully!');
+    } catch (err) {
+      alert('Could not read backup file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
 renderDashboard();
